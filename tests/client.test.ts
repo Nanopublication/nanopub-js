@@ -1,16 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NanopubClient } from "../src/client";
-import { afterEach } from "node:test";
 
 describe("NanopubClient (unit)", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     fetchMock = vi.fn();
-    global.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -38,21 +38,35 @@ describe("NanopubClient (unit)", () => {
     expect(results[0]).toEqual({ s: "s", p: "p", o: "o" });
   });
 
-  it("querySparql returns empty array on 404", async () => {
+  it("querySparql throws the endpoint's message on a malformed query", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,
-      status: 404,
-      statusText: "Not Found",
+      status: 400,
+      statusText: "Bad Request",
+      text: async () => 'MALFORMED QUERY: Encountered "<EOF>" at line 1, column 17.\nWas expecting one of:',
     });
 
-    const client = new NanopubClient();
-    const result = await client.querySparql("SELECT * WHERE {?s ?p ?o}");
+    const client = new NanopubClient({ endpoints: ["https://a.org/", "https://b.org/"] });
 
-    expect(result).toEqual([]);
+    await expect(client.querySparql("SELECT ?s WHERE {")).rejects.toThrow(
+      'SPARQL query rejected: MALFORMED QUERY: Encountered "<EOF>" at line 1, column 17.'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("querySparql tries the next endpoint on a 404", async () => {
+    fetchMock
+      .mockResolvedValueOnce({ ok: false, status: 404, statusText: "Not Found" })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ head: { vars: [] }, results: { bindings: [] } }) });
+
+    const client = new NanopubClient({ endpoints: ["https://a.org/", "https://b.org/"] });
+
+    await expect(client.querySparql("SELECT * WHERE {?s ?p ?o}")).resolves.toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("querySparql throws on 500", async () => {
-    fetchMock.mockResolvedValueOnce({
+    fetchMock.mockResolvedValue({
       ok: false,
       status: 500,
       statusText: "Server Error",
@@ -305,6 +319,54 @@ describe("NanopubClient (unit)", () => {
     for await (const r of client.findThings("type")) results.push(r);
 
     expect(results).toEqual([{ thing: "https://example.org/a" }]);
+  });
+
+  it("_search throws the endpoint's message on a 400", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      statusText: "Bad Request",
+      text: async () => "Missing parameter: type\nmore detail",
+    });
+
+    const client = new NanopubClient({ endpoints: ["https://a.org/", "https://b.org/"] });
+    const run = async () => {
+      for await (const _ of client.findThings("type")) { /* drain */ }
+    };
+
+    await expect(run()).rejects.toThrow("Query rejected: Missing parameter: type");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("_search tries the next endpoint on a 404", async () => {
+    fetchMock
+      .mockResolvedValueOnce({ ok: false, status: 404, statusText: "Not Found" })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          results: { bindings: [{ thing: { value: "https://example.org/a" } }] },
+        }),
+      });
+
+    const client = new NanopubClient({ endpoints: ["https://a.org/", "https://b.org/"] });
+    const results: Record<string, string>[] = [];
+    for await (const r of client.findThings("type")) results.push(r);
+
+    expect(results).toEqual([{ thing: "https://example.org/a" }]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("querySparql passes an abort signal to fetch", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ head: { vars: [] }, results: { bindings: [] } }),
+    });
+
+    const client = new NanopubClient({ endpoints: ["https://mock.org/"] });
+    await client.querySparql("SELECT * WHERE {?s ?p ?o}");
+
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
 
   it("_search passes an abort signal to fetch", async () => {

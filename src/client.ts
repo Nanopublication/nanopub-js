@@ -77,28 +77,40 @@ export class NanopubClient {
     const endpoints = this.endpoints.map(
       base => new URL('repo/full', base).toString(),
     );
-    let error;
-  
+    let lastError: unknown;
+
     for (const endpoint of endpoints) {
+      const url = new URL(endpoint);
+      url.searchParams.append('query', query);
+
+      let res: Response;
       try {
-        const url = new URL(endpoint);
-        url.searchParams.append('query', query);
-  
-        const res = await fetch(url.toString(), {
+        res = await fetch(url.toString(), {
           headers: {
             Accept:
               returnFormat === 'json'
                 ? 'application/sparql-results+json'
                 : 'text/csv',
           },
+          signal: AbortSignal.timeout(this.timeoutMs),
         });
-  
-        if (!res.ok) {
-          if (res.status >= 400 && res.status < 500) return [];
-          error = new Error(`SPARQL query failed: ${res.status} ${res.statusText}`);
-          throw error;
-        }
-  
+      } catch (err) {
+        lastError = err;
+        continue;
+      }
+
+      // a malformed query fails the same way on every endpoint
+      if (res.status === 400) {
+        const detail = (await res.text().catch(() => '')).split('\n')[0].trim();
+        throw new Error(`SPARQL query rejected: ${detail || res.statusText}`);
+      }
+
+      if (!res.ok) {
+        lastError = new Error(`SPARQL query failed: ${res.status} ${res.statusText}`);
+        continue;
+      }
+
+      try {
         if (returnFormat === 'json') {
           const data: SparqlJsonResult = await res.json();
           return data.results.bindings.map((row) => {
@@ -111,12 +123,12 @@ export class NanopubClient {
         } else {
           return await res.text();
         }
-      } catch {
-        // try next endpoint
+      } catch (err) {
+        lastError = err;
       }
     }
 
-    throw new Error('SPARQL query failed on all nanopub endpoints');
+    throw new Error('SPARQL query failed on all nanopub endpoints', { cause: lastError });
   }
   
 
@@ -200,28 +212,45 @@ export class NanopubClient {
       const url = new URL(`api/${queryId}`, baseUrl);
       Object.entries(params).forEach(([k, v]) => url.searchParams.append(k, v));
 
+      let res: Response;
       try {
-        const res = await fetch(url.toString(), {
+        res = await fetch(url.toString(), {
           headers: { Accept: 'application/sparql-results+json' },
           signal: AbortSignal.timeout(this.timeoutMs),
         });
+      } catch (err) {
+        lastError = new Error(`Query failed at ${baseUrl}`, { cause: err });
+        continue;
+      }
 
-        // bad query, not a bad endpoint
-        if (res.status >= 400 && res.status < 500) return;
-        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      // bad parameters fail the same way on every endpoint
+      if (res.status === 400) {
+        const detail = (await res.text().catch(() => '')).split('\n')[0].trim();
+        throw new Error(`Query rejected: ${detail || res.statusText}`);
+      }
 
-        const data = await res.json();
-        for (const row of data.results.bindings) {
+      if (!res.ok) {
+        lastError = new Error(`Query failed at ${baseUrl}: ${res.status} ${res.statusText}`);
+        continue;
+      }
+
+      let rows: Record<string, string>[];
+      try {
+        const data: SparqlJsonResult = await res.json();
+        rows = data.results.bindings.map((row) => {
           const parsed: Record<string, string> = {};
           for (const [k, v] of Object.entries(row)) {
             parsed[k] = (v as SparqlBindingValue).value;
           }
-          yield parsed;
-        }
-        return;
+          return parsed;
+        });
       } catch (err) {
         lastError = new Error(`Query failed at ${baseUrl}`, { cause: err });
+        continue;
       }
+
+      yield* rows;
+      return;
     }
 
     throw lastError ?? new Error('No nanopub query endpoints configured');
