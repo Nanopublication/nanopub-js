@@ -256,12 +256,10 @@ export class Nanopub implements NanopubData {
 
     np._rdf = rdf;
 
-    const signatureQuad = quads.find((q) =>
-      q.predicate.value.endsWith('hasSignature'),
-    );
-
-    if (!signatureQuad) {
-      np.signature = undefined;
+    const signatureQuad = quads.find((q) => q.predicate.equals(NPX('hasSignature')));
+    if (signatureQuad) {
+      np.signature = signatureQuad.object.value;
+      np.sourceUri = np.head.find((q) => q.object.equals(NP('Nanopublication')))?.subject.value;
     }
 
     return np;
@@ -284,8 +282,7 @@ export class Nanopub implements NanopubData {
     // SPARQL can never run, and cannot be corrected afterwards.
     await this.checkSparql('published');
 
-    // check if signed
-    if (!this._rdf) {
+    if (!this.signature) {
       if (typeof this.sign === 'function') {
         await this.sign(options);
       } else {
