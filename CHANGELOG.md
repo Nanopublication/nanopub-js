@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/Nanopublication/nanopub-js/compare/v0.7.0...v0.7.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **client:** throw on malformed SPARQL instead of returning [] ([#138](https://github.com/Nanopublication/nanopub-js/issues/138)) ([dfeedcb](https://github.com/Nanopublication/nanopub-js/commit/dfeedcb51ca81483b7954dc19916a9f9c6faccd0))
+
 ## [0.7.0](https://github.com/Nanopublication/nanopub-js/compare/v0.6.0...v0.7.0) (2026-11-09)
 
 
