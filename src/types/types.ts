@@ -35,6 +35,7 @@ export interface ValidationResult {
   signatureValid: boolean;
   shaclValid?: boolean;
   errors?: string[];
+  warnings?: string[];
 }
 
 export interface NanopubData {

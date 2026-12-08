@@ -244,6 +244,20 @@ never stops anyone from signing. The introductions of a signer are fetched once
 and reused for five minutes (`clearSigningKeyCheckCache()` forgets them), so
 publishing many nanopublications asks once.
 
+### Validating
+
+```js
+import { validate } from '@nanopub/nanopub-js';
+
+const { structureValid, signatureValid, errors, warnings } = await validate(np);
+```
+
+`errors`: structural problems and ill-typed literals. `warnings`: discouraged
+URIs such as `http://schema.org/`. SHACL is not supported yet.
+
+`sign()` and `publish()` run it and log problems. `{ validate: 'strict' }`
+refuses on errors, `{ validate: 'off' }` skips it, `onValidate` gets the result.
+
 ### grlc queries
 
 A nanopublication cannot be edited after the fact, so a grlc query whose SPARQL
