@@ -1,5 +1,6 @@
 import { NanopubOptions, NanopubData } from './types/types';
 import { Quad, DataFactory } from 'n3';
+import type { Term } from '@rdfjs/types';
 import { serialize, parse, readPrefixes, ParseFormat, ParseOptions } from './serialize';
 import { verifySignature } from './sign/verify';
 import { sign as signRdf } from './sign/sign';
@@ -47,6 +48,7 @@ export class Nanopub implements NanopubData {
   sourceUri?: string;
   prefixes: Record<string, string>;
   private _rdf?: string;
+  private _signedQuads?: string;
   private _timestamp?: Date;
 
   constructor(
@@ -123,13 +125,29 @@ export class Nanopub implements NanopubData {
       (graphs[g] ||= []).push(q);
     }
 
-    const findGraph = (suffix: string) =>
-      Object.entries(graphs).find(([g]) => g.endsWith(suffix))?.[1] ?? [];
+    const typeQuad = quads.find((q) => q.predicate.equals(RDF('type')) && q.object.equals(NP('Nanopublication')));
+    const declared = (predicate: string) =>
+      quads.find((q) => typeQuad && q.graph.equals(typeQuad.graph) && q.predicate.equals(NP(predicate)))?.object.value;
+    const findGraph = (graph: string | undefined, suffix: string) =>
+      (graph ? graphs[graph] : Object.entries(graphs).find(([g]) => g.endsWith(suffix))?.[1]) ?? [];
 
-    this.head = findGraph('Head');
-    this.assertion = findGraph('assertion');
-    this.provenance = findGraph('provenance');
-    this.pubinfo = findGraph('pubinfo');
+    this.head = findGraph(typeQuad?.graph.value, 'Head');
+    this.assertion = findGraph(declared('hasAssertion'), 'assertion');
+    this.provenance = findGraph(declared('hasProvenance'), 'provenance');
+    this.pubinfo = findGraph(declared('hasPublicationInfo'), 'pubinfo');
+  }
+
+  private quadsKey(): string {
+    const term = (t: Term) =>
+      t.termType === 'Literal' ? `"${t.value}"@${t.language}^^${t.datatype.value}` : `${t.termType}:${t.value}`;
+    return [...this.head, ...this.assertion, ...this.provenance, ...this.pubinfo]
+      .map((q) => [q.subject, q.predicate, q.object, q.graph].map(term).join(' '))
+      .sort()
+      .join('\n');
+  }
+
+  private isSignedUnchanged(): boolean {
+    return !!this.signature && this._signedQuads === this.quadsKey();
   }
 
   private rehydrateFromSignedRdf(): void {
@@ -171,7 +189,7 @@ export class Nanopub implements NanopubData {
 
     // Short-circuit: if already signed with the same key and orcid, re-signing
     // would produce an identical result, so skip the work.
-    if (this.signature) {
+    if (this.isSignedUnchanged()) {
       const adapter = await getCryptoAdapter();
       const currentPublicKey = await adapter.extractPublicKey(this._profileParams.privateKey);
       const existingPubKey = this.pubinfo.find(q => q.predicate.value.endsWith('hasPublicKey'))?.object.value;
@@ -204,6 +222,7 @@ export class Nanopub implements NanopubData {
     this.signature = signature;
 
     this.rehydrateFromSignedRdf();
+    this._signedQuads = this.quadsKey();
     return this;
   }
 
@@ -228,8 +247,11 @@ export class Nanopub implements NanopubData {
 
   async hasValidSignature(): Promise<boolean> {
     if (!this.signature || !this._rdf) return false;
-
-    return (await verifySignature(this._rdf)).valid;
+    try {
+      return (await verifySignature(this._rdf)).valid;
+    } catch {
+      return false;
+    }
   }
 
   rdf(): string {
@@ -256,12 +278,11 @@ export class Nanopub implements NanopubData {
 
     np._rdf = rdf;
 
-    const signatureQuad = quads.find((q) =>
-      q.predicate.value.endsWith('hasSignature'),
-    );
-
-    if (!signatureQuad) {
-      np.signature = undefined;
+    const signatureQuad = np.pubinfo.find((q) => q.predicate.equals(NPX('hasSignature')));
+    if (signatureQuad) {
+      np.signature = signatureQuad.object.value;
+      np.sourceUri = np.pubinfo.find((q) => q.predicate.equals(NPX('hasSignatureTarget')))?.object.value;
+      np._signedQuads = np.quadsKey();
     }
 
     return np;
@@ -284,8 +305,7 @@ export class Nanopub implements NanopubData {
     // SPARQL can never run, and cannot be corrected afterwards.
     await this.checkSparql('published');
 
-    // check if signed
-    if (!this._rdf) {
+    if (!this.isSignedUnchanged()) {
       if (typeof this.sign === 'function') {
         await this.sign(options);
       } else {

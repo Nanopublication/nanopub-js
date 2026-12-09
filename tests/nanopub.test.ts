@@ -343,6 +343,92 @@ describe('Nanopub class', () => {
     expect(await signed.hasValidSignature()).toBe(true);
   });
 
+  it('signs an unsigned nanopub loaded with fromRdf when publishing it', async () => {
+    const npFromUnsigned = NanopubClass.fromRdf(await serialize(np, 'trig'), 'trig', {
+      name: 'Hello from nanopub-js test',
+      orcid: 'https://orcid.org/0000-0000-0000-0000',
+      privateKey: np.privateKey!,
+    });
+    const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+    const { uri } = await npFromUnsigned.publish('https://mock.registry/np/', { keyCheck: 'off' });
+
+    expect(uri).toMatch(/^https:\/\/w3id\.org\/np\/RA/);
+    expect(String(fetchMock.mock.calls[0][1]?.body)).toContain('hasSignature');
+    fetchMock.mockRestore();
+  });
+
+  it('returns the URI of a signed nanopub loaded with fromRdf when publishing it', async () => {
+    const signed = await np.sign({ keyCheck: 'off' });
+    const loaded = NanopubClass.fromRdf(signed.rdf());
+    const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+    const { uri } = await loaded.publish('https://mock.registry/np/', { keyCheck: 'off' });
+
+    expect(uri).toBe(signed.sourceUri);
+    expect(fetchMock.mock.calls[0][1]?.body).toBe(signed.rdf());
+    fetchMock.mockRestore();
+  });
+
+  describe('editing a loaded signed nanopub', () => {
+    const extra = () => quad(namedNode('http://example.org/s'), namedNode('http://example.org/p'), namedNode('http://example.org/new'), assertionGraph);
+    const reload = async () => {
+      const signed = await np.sign({ keyCheck: 'off' });
+      const loaded = NanopubClass.fromRdf(signed.rdf(), 'trig', {
+        name: 'Hello from nanopub-js test',
+        orcid: 'https://orcid.org/0000-0000-0000-0000',
+        privateKey: np.privateKey!,
+      });
+      loaded.assertion.push(quad(extra().subject, extra().predicate, extra().object, loaded.assertion[0].graph));
+      return { signed, loaded };
+    };
+
+    it('re-signs it with the edit', async () => {
+      const { signed, loaded } = await reload();
+      await loaded.sign({ keyCheck: 'off' });
+      expect(loaded.sourceUri).not.toBe(signed.sourceUri);
+      expect(loaded.rdf()).toContain('/new>');
+      expect(await loaded.hasValidSignature()).toBe(true);
+    });
+
+    it('re-signs it on publish', async () => {
+      const { signed, loaded } = await reload();
+      const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+      const { uri } = await loaded.publish('https://mock.registry/np/', { keyCheck: 'off' });
+      expect(uri).not.toBe(signed.sourceUri);
+      expect(String(fetchMock.mock.calls[0][1]?.body)).toContain('/new>');
+      fetchMock.mockRestore();
+    });
+  });
+
+  it('refuses to publish an unsigned nanopub without a profile, before contacting the registry', async () => {
+    const loaded = NanopubClass.fromRdf(await serialize(np, 'trig'));
+    const fetchMock = vi.spyOn(global, 'fetch');
+    await expect(loaded.publish('https://mock.registry/np/', { keyCheck: 'off' })).rejects.toThrow(/Profile not set/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
+  });
+
+  it('ignores a signature triple outside the pubinfo', async () => {
+    np.assertion.push(quad(namedNode('http://example.org/s'), namedNode('http://purl.org/nanopub/x/hasSignature'), literal('x'), assertionGraph));
+    const loaded = NanopubClass.fromRdf(await serialize(np, 'trig'));
+    expect(loaded.signature).toBeUndefined();
+  });
+
+  it('reports a signature without a public key as invalid', async () => {
+    const signed = await np.sign({ keyCheck: 'off' });
+    const rdf = signed.rdf().split('\n').filter((l) => !l.includes('hasPublicKey')).join('\n');
+    expect(await NanopubClass.fromRdf(rdf).hasValidSignature()).toBe(false);
+  });
+
+  it('reads the URI and graphs of a loaded nanopub from its head and signature', async () => {
+    const signed = await np.sign({ keyCheck: 'off' });
+    const renamed = signed.rdf().replaceAll('sub:Head', 'sub:Pub_Head_1');
+    const loaded = NanopubClass.fromRdf(renamed);
+    expect(loaded.head).toHaveLength(4);
+    expect(loaded.sourceUri).toBe(signed.sourceUri);
+  });
+
   it('signs nanopub with custom base URI', async () => {
     const defaultTrig = await serialize(np, 'trig');
     const customTrig = defaultTrig.replaceAll(
