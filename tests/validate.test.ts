@@ -40,7 +40,27 @@ describe('validate', () => {
   it('reports ill-typed literals as errors', async () => {
     const result = await validate(nanopubWith(literal('not-a-number', XSD('integer'))));
     expect(result.structureValid).toBe(true);
-    expect(result.errors).toEqual([`"not-a-number" is not a valid <${XSD('integer').value}>.`]);
+    expect(result.errors).toEqual([`Invalid <${XSD('integer').value}> literal "not-a-number" for <http://example.org/p>.`]);
+  });
+
+  it('reports each error once', async () => {
+    const np = nanopubWith(literal('x', XSD('integer')));
+    np.assertion.push(np.assertion[0]);
+    expect((await validate(np)).errors).toHaveLength(1);
+  });
+
+  it('validates the signature of a nanopub loaded with fromRdf', async () => {
+    const signed = await nanopubWith(ex('o')).sign({ keyCheck: 'off' });
+    const loaded = Nanopub.fromRdf(signed.rdf());
+    expect((await validate(loaded)).signatureValid).toBe(true);
+  });
+
+  it('reads graph names from the head', async () => {
+    const signed = await nanopubWith(ex('o')).sign({ keyCheck: 'off' });
+    const renamed = signed.rdf().replaceAll('/Head>', '/Pub_Head_1>').replaceAll('sub:Head', 'sub:Pub_Head_1');
+    const result = await validate(Nanopub.fromRdf(renamed));
+    expect(result.errors).toEqual([]);
+    expect(result.structureValid).toBe(true);
   });
 
   it('warns about discouraged URIs once each', async () => {
@@ -63,6 +83,7 @@ describe('validate', () => {
     expect(result.errors).toEqual([
       'The graph of np:hasAssertion is empty.',
       'The head graph has no np:hasProvenance.',
+      `<${np.provenance[0].graph.value}> is not declared in the head graph.`,
     ]);
   });
 
@@ -85,6 +106,12 @@ describe('isValidLiteral', () => {
     ['2024-01-01', 'date'],
     ['2024', 'gYear'],
     ['P1Y2M3DT4H5M6.5S', 'duration'],
+    ['P1DT2H', 'dayTimeDuration'],
+    ['P1Y2M', 'yearMonthDuration'],
+    ['2024-02-29', 'date'],
+    ['--02-29', 'gMonthDay'],
+    [' 42 ', 'integer'],
+    [' true ', 'boolean'],
     ['anything', 'string'],
   ])('accepts "%s" as xsd:%s', (value, type) => {
     expect(isValidLiteral(value, XSD(type).value)).toBe(true);
@@ -102,6 +129,14 @@ describe('isValidLiteral', () => {
     ['2024-01-01T00:00:00', 'dateTimeStamp'],
     ['P', 'duration'],
     ['PT', 'duration'],
+    ['2024-02-30', 'date'],
+    ['2023-02-29T00:00:00Z', 'dateTime'],
+    ['0000-01-01', 'date'],
+    ['+INF', 'double'],
+    ['P1Y', 'dayTimeDuration'],
+    ['P1D', 'yearMonthDuration'],
+    ['--04-31', 'gMonthDay'],
+    ['4 2', 'integer'],
   ])('rejects "%s" as xsd:%s', (value, type) => {
     expect(isValidLiteral(value, XSD(type).value)).toBe(false);
   });
@@ -109,25 +144,30 @@ describe('isValidLiteral', () => {
   it('accepts datatypes outside XSD', () => {
     expect(isValidLiteral('x', 'http://example.org/type')).toBe(true);
   });
+
+  it('accepts unknown XSD datatypes, including Object.prototype keys', () => {
+    expect(isValidLiteral('1', XSD('toString').value)).toBe(true);
+    expect(isValidLiteral('1', XSD('constructor').value)).toBe(true);
+  });
 });
 
 describe('validation in sign() and publish()', () => {
   const illTyped = () => nanopubWith(literal('not-a-number', XSD('integer')));
-  const message = `"not-a-number" is not a valid <${XSD('integer').value}>.`;
+  const message = `Invalid <${XSD('integer').value}> literal "not-a-number" for <http://example.org/p>.`;
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('warns and signs by default', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const np = await illTyped().sign({ keyCheck: 'off' });
-    expect(np.signature).toBeDefined();
-    expect(warn).toHaveBeenCalledWith(message);
-  });
-
-  it('refuses to sign in strict mode', async () => {
-    await expect(illTyped().sign({ keyCheck: 'off', validate: 'strict' })).rejects.toThrow(
+  it('refuses to sign by default', async () => {
+    await expect(illTyped().sign({ keyCheck: 'off' })).rejects.toThrow(
       `Nanopub is invalid and cannot be signed: ${message}`,
     );
+  });
+
+  it('warns and signs in warn mode', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const np = await illTyped().sign({ keyCheck: 'off', validate: 'warn' });
+    expect(np.signature).toBeDefined();
+    expect(warn).toHaveBeenCalledWith(message);
   });
 
   it('only warns about discouraged URIs in strict mode', async () => {
@@ -140,7 +180,7 @@ describe('validation in sign() and publish()', () => {
 
   it('passes the result to onValidate', async () => {
     const onValidate = vi.fn();
-    await illTyped().sign({ keyCheck: 'off', onValidate, validate: 'strict' }).catch(() => {});
+    await illTyped().sign({ keyCheck: 'off', onValidate }).catch(() => {});
     expect(onValidate).toHaveBeenCalledWith(expect.objectContaining({ errors: [message] }));
   });
 
@@ -154,18 +194,26 @@ describe('validation in sign() and publish()', () => {
     const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
     const onValidate = vi.fn();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await illTyped().publish('https://mock.registry/np/', { keyCheck: 'off', onValidate });
+    await illTyped().publish('https://mock.registry/np/', { keyCheck: 'off', onValidate, validate: 'warn' });
     expect(onValidate).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses to publish a signed invalid nanopub in strict mode, before contacting the registry', async () => {
+  it('validates once when the nanopub was signed before publish', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+    const onValidate = vi.fn();
+    const np = await nanopubWith(ex('o')).sign({ keyCheck: 'off', onValidate });
+    await np.publish('https://mock.registry/np/', { keyCheck: 'off', onValidate });
+    expect(onValidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to publish a signed invalid nanopub before contacting the registry', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const signed = await illTyped().sign({ keyCheck: 'off' });
+    const signed = await illTyped().sign({ keyCheck: 'off', validate: 'off' });
     const loaded = Nanopub.fromRdf(signed.rdf());
     const fetchMock = vi.spyOn(global, 'fetch');
     await expect(
-      loaded.publish('https://mock.registry/np/', { keyCheck: 'off', validate: 'strict' }),
+      loaded.publish('https://mock.registry/np/', { keyCheck: 'off' }),
     ).rejects.toThrow(`Nanopub is invalid and cannot be published: ${message}`);
     expect(fetchMock).not.toHaveBeenCalled();
   });

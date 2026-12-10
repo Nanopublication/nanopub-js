@@ -50,6 +50,7 @@ export class Nanopub implements NanopubData {
   prefixes: Record<string, string>;
   private _rdf?: string;
   private _signedQuads?: string;
+  private _validated = false;
   private _timestamp?: Date;
 
   constructor(
@@ -200,7 +201,8 @@ export class Nanopub implements NanopubData {
       }
     }
 
-    await enforceValidation(this, 'signed', options);
+    enforceValidation(this, 'signed', options);
+    this._validated = options.validate !== 'off';
 
     await enforceSigningKeyCheck(
       this._profileParams.orcid,
@@ -315,7 +317,7 @@ export class Nanopub implements NanopubData {
         throw new Error('Nanopub is not signed and cannot be signed');
       }
     } else {
-      await enforceValidation(this, 'published', options);
+      if (!this._validated) enforceValidation(this, 'published', options);
       await enforceSigningKeyCheck(
         this.signatureValue('signedBy'),
         this.signatureValue('hasPublicKey'),

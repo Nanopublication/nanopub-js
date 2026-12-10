@@ -255,8 +255,9 @@ const { structureValid, signatureValid, errors, warnings } = await validate(np);
 `errors`: structural problems and ill-typed literals. `warnings`: discouraged
 URIs such as `http://schema.org/`. SHACL is not supported yet.
 
-`sign()` and `publish()` run it and log problems. `{ validate: 'strict' }`
-refuses on errors, `{ validate: 'off' }` skips it, `onValidate` gets the result.
+`sign()` and `publish()` run it, refuse on errors and log warnings.
+`{ validate: 'warn' }` logs errors instead, `{ validate: 'off' }` skips it,
+`onValidate` gets the result.
 
 ### grlc queries
 
