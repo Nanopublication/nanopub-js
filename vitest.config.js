@@ -16,7 +16,6 @@ export default defineConfig({
         "tests/**",
         "examples/**",
         "src/types",
-        "src/validate.ts", // TEMP excluding until validate is implemented
         "*/*.d.ts",
         "*.config.{ts,js}"
       ],    },

@@ -11,6 +11,7 @@ import { createNanopubGraphs } from './utils';
 import { DEFAULT_NANOPUB_URI, TEST_NANOPUB_REGISTRY_URL } from './constants';
 import { RDF, XSD, NP, NPX, PROV, DCT, PAV } from './vocab';
 import { enforceSigningKeyCheck, KeyCheckOptions } from './keyCheck';
+import { enforceValidation, ValidationCheckOptions } from './validate';
 
 const { quad, literal } = DataFactory;
 
@@ -49,6 +50,7 @@ export class Nanopub implements NanopubData {
   prefixes: Record<string, string>;
   private _rdf?: string;
   private _signedQuads?: string;
+  private _validated = false;
   private _timestamp?: Date;
 
   constructor(
@@ -176,11 +178,11 @@ export class Nanopub implements NanopubData {
    * introductions published on the network, so that a key the network cannot attribute to the
    * signer is noticed while the nanopub can still be signed with another one.
    *
-   * @param options - how the signing-key check is run; it warns by default
+   * @param options - how validation and the signing-key check are run; validation refuses errors and the key check warns by default
    * @returns this nanopub, signed
-   * @throws if the SPARQL of a grlc query does not parse, or, in `strict` mode, if the key cannot be attributed
+   * @throws if the SPARQL of a grlc query does not parse, if the nanopub is invalid, or, with `keyCheck: 'strict'`, if the key cannot be attributed
    */
-  async sign(options: KeyCheckOptions = {}): Promise<this> {
+  async sign(options: KeyCheckOptions & ValidationCheckOptions = {}): Promise<this> {
     if (!this._profileParams) {
       throw new Error('Profile not set. Cannot sign nanopub.');
     }
@@ -198,6 +200,8 @@ export class Nanopub implements NanopubData {
         return this;
       }
     }
+
+    this._validated = enforceValidation(this, 'signed', options);
 
     await enforceSigningKeyCheck(
       this._profileParams.orcid,
@@ -293,13 +297,13 @@ export class Nanopub implements NanopubData {
    * signed has its own signature's key checked against the introductions published on the network.
    *
    * @param server - the registry to publish to
-   * @param options - how the signing-key check is run; it warns by default
+   * @param options - how validation and the signing-key check are run; validation refuses errors and the key check warns by default
    * @returns the nanopub's URI, the server, and the server's response
-   * @throws if the SPARQL of a grlc query does not parse, if the server refuses the nanopub, or, in `strict` mode, if the key cannot be attributed
+   * @throws if the SPARQL of a grlc query does not parse, if the server refuses the nanopub, if the nanopub is invalid, or, with `keyCheck: 'strict'`, if the key cannot be attributed
    */
   async publish(
     server: string = TEST_NANOPUB_REGISTRY_URL,
-    options: KeyCheckOptions = {},
+    options: KeyCheckOptions & ValidationCheckOptions = {},
   ): Promise<{ uri: string; server: string; response: Response }> {
     // Refused before any server is contacted: a query published with broken
     // SPARQL can never run, and cannot be corrected afterwards.
@@ -312,6 +316,7 @@ export class Nanopub implements NanopubData {
         throw new Error('Nanopub is not signed and cannot be signed');
       }
     } else {
+      if (!this._validated) enforceValidation(this, 'published', options);
       await enforceSigningKeyCheck(
         this.signatureValue('signedBy'),
         this.signatureValue('hasPublicKey'),
