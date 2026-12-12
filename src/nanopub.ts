@@ -178,9 +178,9 @@ export class Nanopub implements NanopubData {
    * introductions published on the network, so that a key the network cannot attribute to the
    * signer is noticed while the nanopub can still be signed with another one.
    *
-   * @param options - how validation and the signing-key check are run; both warn by default
+   * @param options - how validation and the signing-key check are run; validation refuses errors and the key check warns by default
    * @returns this nanopub, signed
-   * @throws if the SPARQL of a grlc query does not parse, or, in `strict` mode, if the nanopub is invalid or the key cannot be attributed
+   * @throws if the SPARQL of a grlc query does not parse, if the nanopub is invalid, or, with `keyCheck: 'strict'`, if the key cannot be attributed
    */
   async sign(options: KeyCheckOptions & ValidationCheckOptions = {}): Promise<this> {
     if (!this._profileParams) {
@@ -201,8 +201,7 @@ export class Nanopub implements NanopubData {
       }
     }
 
-    enforceValidation(this, 'signed', options);
-    this._validated = options.validate !== 'off';
+    this._validated = enforceValidation(this, 'signed', options);
 
     await enforceSigningKeyCheck(
       this._profileParams.orcid,
@@ -298,9 +297,9 @@ export class Nanopub implements NanopubData {
    * signed has its own signature's key checked against the introductions published on the network.
    *
    * @param server - the registry to publish to
-   * @param options - how validation and the signing-key check are run; both warn by default
+   * @param options - how validation and the signing-key check are run; validation refuses errors and the key check warns by default
    * @returns the nanopub's URI, the server, and the server's response
-   * @throws if the SPARQL of a grlc query does not parse, if the server refuses the nanopub, or, in `strict` mode, if the nanopub is invalid or the key cannot be attributed
+   * @throws if the SPARQL of a grlc query does not parse, if the server refuses the nanopub, if the nanopub is invalid, or, with `keyCheck: 'strict'`, if the key cannot be attributed
    */
   async publish(
     server: string = TEST_NANOPUB_REGISTRY_URL,

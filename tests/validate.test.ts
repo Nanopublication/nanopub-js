@@ -112,6 +112,8 @@ describe('isValidLiteral', () => {
     ['--02-29', 'gMonthDay'],
     [' 42 ', 'integer'],
     [' true ', 'boolean'],
+    [' 2024-01-01T00:00:00Z ', 'dateTime'],
+    [' 1.5 ', 'decimal'],
     ['anything', 'string'],
   ])('accepts "%s" as xsd:%s', (value, type) => {
     expect(isValidLiteral(value, XSD(type).value)).toBe(true);
@@ -137,6 +139,10 @@ describe('isValidLiteral', () => {
     ['P1D', 'yearMonthDuration'],
     ['--04-31', 'gMonthDay'],
     ['4 2', 'integer'],
+    [' 2024-01-01 ', 'date'],
+    [' 12:00:00 ', 'time'],
+    [' P1D ', 'duration'],
+    [' 2024 ', 'gYear'],
   ])('rejects "%s" as xsd:%s', (value, type) => {
     expect(isValidLiteral(value, XSD(type).value)).toBe(false);
   });
@@ -205,6 +211,16 @@ describe('validation in sign() and publish()', () => {
     const np = await nanopubWith(ex('o')).sign({ keyCheck: 'off', onValidate });
     await np.publish('https://mock.registry/np/', { keyCheck: 'off', onValidate });
     expect(onValidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('validates again on publish when sign() found errors', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi.spyOn(global, 'fetch');
+    const np = await illTyped().sign({ keyCheck: 'off', validate: 'warn' });
+    await expect(np.publish('https://mock.registry/np/', { keyCheck: 'off' })).rejects.toThrow(
+      `Nanopub is invalid and cannot be published: ${message}`,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('refuses to publish a signed invalid nanopub before contacting the registry', async () => {

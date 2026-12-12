@@ -68,6 +68,8 @@ const LEXICAL_FORMS = new Map<string, RegExp>([
   ['yearMonthDuration', /^-?P(?=\d)(\d+Y)?(\d+M)?$/],
 ]);
 
+const TRIMMED = new Set([...INTEGER_RANGES.keys(), 'decimal', 'double', 'float', 'boolean', 'dateTime']);
+
 function dayExists(year: string | undefined, month: string, day: string): boolean {
   const y = year === undefined ? 2000 : Number(year);
   const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
@@ -78,7 +80,7 @@ function dayExists(year: string | undefined, month: string, day: string): boolea
 export function isValidLiteral(value: string, datatype: string): boolean {
   if (!datatype.startsWith(XSD('').value)) return true;
   const type = datatype.slice(XSD('').value.length);
-  const collapsed = value.replace(/[\t\n\r ]+/g, ' ').trim();
+  const collapsed = TRIMMED.has(type) ? value.replace(/[\t\n\r ]+/g, ' ').trim() : value;
 
   const range = INTEGER_RANGES.get(type);
   if (range) {
@@ -161,9 +163,9 @@ export function enforceValidation(
   np: NanopubData,
   action: 'signed' | 'published',
   options: ValidationCheckOptions = {},
-): void {
+): boolean {
   const mode = options.validate ?? 'strict';
-  if (mode === 'off') return;
+  if (mode === 'off') return false;
   const result = checkQuads(np);
   options.onValidate?.(result);
   const errors = result.errors ?? [];
@@ -171,4 +173,5 @@ export function enforceValidation(
     throw new Error(`Nanopub is invalid and cannot be ${action}: ${errors.join(' ')}`);
   }
   for (const message of [...errors, ...(result.warnings ?? [])]) console.warn(message);
+  return errors.length === 0;
 }
