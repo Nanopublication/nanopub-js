@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/Nanopublication/nanopub-js/compare/v0.7.1...v0.8.0) (2026-12-16)
+
+
+### Features
+
+* **validate:** implement validate() and run it in sign() and publish() ([#151](https://github.com/Nanopublication/nanopub-js/issues/151)) ([9247cbc](https://github.com/Nanopublication/nanopub-js/commit/9247cbcd3a69294d2a2b300a96b0e9edba1e4e3f))
+
+
+### Bug Fixes
+
+* **nanopub:** sign fromRdf() nanopubs on publish and keep their URI ([#150](https://github.com/Nanopublication/nanopub-js/issues/150)) ([147062d](https://github.com/Nanopublication/nanopub-js/commit/147062d07752f800506e2b5b98e4279297dceb20))
+
 ## [0.7.1](https://github.com/Nanopublication/nanopub-js/compare/v0.7.0...v0.7.1) (2026-12-07)
 
 
