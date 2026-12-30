@@ -495,6 +495,25 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@traqula/ast-sparql-1-1@npm:^1.8.0":
+  version: 1.8.0
+  resolution: "@traqula/ast-sparql-1-1@npm:1.8.0"
+  dependencies:
+    "@traqula/ast-types-sparql": "npm:^1.8.0"
+    "@traqula/core-ast": "npm:^1.8.0"
+  checksum: 10c0/e557dfa89e3861e361aee3c368d4869f7f54f1fd327e3f130d433329004ceee4352b2f68b7fc4abb62f2f6167b7664e2305f01f83bc6bbf7b018501790a47b21
+  languageName: node
+  linkType: hard
+
+"@traqula/ast-types-sparql@npm:^1.8.0":
+  version: 1.8.0
+  resolution: "@traqula/ast-types-sparql@npm:1.8.0"
+  dependencies:
+    "@traqula/core-ast": "npm:^1.8.0"
+  checksum: 10c0/e230513e2950c43d5ffcd30da9c0deed8304d885ec84631b749cbc76d3cea1eeecafcacbfe6afe788adf91ff29f8297c6c3ba6b59ff27cd46c13335966e687e8
+  languageName: node
+  linkType: hard
+
 "@traqula/chevrotain@npm:^1.1.0":
   version: 1.1.0
   resolution: "@traqula/chevrotain@npm:1.1.0"
@@ -502,32 +521,52 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@traqula/core@npm:^1.6.0":
-  version: 1.6.0
-  resolution: "@traqula/core@npm:1.6.0"
+"@traqula/core-ast@npm:^1.8.0":
+  version: 1.8.0
+  resolution: "@traqula/core-ast@npm:1.8.0"
+  checksum: 10c0/04fb2bd4917c939c446465a76e8bdc7d3a8e24247a1e71de89f904e4567c48695e4568b2e75473841fa2e328851ad019cd5c30bdc6f48bce8785b2f273948e39
+  languageName: node
+  linkType: hard
+
+"@traqula/core@npm:^1.8.0":
+  version: 1.8.0
+  resolution: "@traqula/core@npm:1.8.0"
   dependencies:
     "@traqula/chevrotain": "npm:^1.1.0"
-  checksum: 10c0/24894a175a6ebaf607f527dd7f345ca53c1dade1dd7e75ed226bf29cdc22b532eb5bfff3239bf6452e87c8c581d6ee7664e87002124be0a6c06ed77bf19697ea
+    "@traqula/core-ast": "npm:^1.8.0"
+  checksum: 10c0/8d14e715752fd01a5fdfdfd36ea43409775dd2819f307ba6c9b6055bf2f9ffea50f58b99180eee4a00698cc50727191b02e0236451d874e3fbd2b198a256c080
+  languageName: node
+  linkType: hard
+
+"@traqula/generator-rules-sparql-1-1@npm:^1.8.0":
+  version: 1.8.0
+  resolution: "@traqula/generator-rules-sparql-1-1@npm:1.8.0"
+  dependencies:
+    "@traqula/ast-sparql-1-1": "npm:^1.8.0"
+    "@traqula/core-ast": "npm:^1.8.0"
+  checksum: 10c0/12081133568fd582c0c00fcb0412ac80c55c64cc3e1d44d2f3fc18f6e9a9ec2d29397b36c5b1b1c2a426f5f44400585f20df43afd895dee6bd91a63996010c51
   languageName: node
   linkType: hard
 
 "@traqula/parser-sparql-1-1@npm:^1.2.1":
-  version: 1.7.0
-  resolution: "@traqula/parser-sparql-1-1@npm:1.7.0"
+  version: 1.8.0
+  resolution: "@traqula/parser-sparql-1-1@npm:1.8.0"
   dependencies:
-    "@traqula/core": "npm:^1.6.0"
-    "@traqula/rules-sparql-1-1": "npm:^1.7.0"
-  checksum: 10c0/86538d72c9d33e254043fe3b3f7a77d73f6941aaa822c8b7bc49e0f8cc5a950e1bd94ef4298c3bd388f180ebf4ebd094c17190b57fd7f58971673d248ef69a9e
+    "@traqula/core": "npm:^1.8.0"
+    "@traqula/rules-sparql-1-1": "npm:^1.8.0"
+  checksum: 10c0/ae763288e41d778ddb0d3fe9bce8e7160684d7ef9f6745484450a30dd3296dce3d809ea1983eac70afd41b8e7a35388014bb8ec714431e31577808084ef9570b
   languageName: node
   linkType: hard
 
-"@traqula/rules-sparql-1-1@npm:^1.7.0":
-  version: 1.7.0
-  resolution: "@traqula/rules-sparql-1-1@npm:1.7.0"
+"@traqula/rules-sparql-1-1@npm:^1.8.0":
+  version: 1.8.0
+  resolution: "@traqula/rules-sparql-1-1@npm:1.8.0"
   dependencies:
+    "@traqula/ast-sparql-1-1": "npm:^1.8.0"
     "@traqula/chevrotain": "npm:^1.1.0"
-    "@traqula/core": "npm:^1.6.0"
-  checksum: 10c0/3f644aa0288de7d24101cf7f906286810ff441be8e97111e8253b87939a3d8c49fb663be03fbb34a086c9f2d3d420a1c37258b09510b73b74199b7b3b41eed9c
+    "@traqula/core": "npm:^1.8.0"
+    "@traqula/generator-rules-sparql-1-1": "npm:^1.8.0"
+  checksum: 10c0/442e99c4160ca851ca2eeeda575b8d64a12a3838e2a195310602de09532517b43477256f7d0c71c315cea2dce39060e29cb28111c1c4b702e7052fb0e6536e75
   languageName: node
   linkType: hard
 
