@@ -512,22 +512,22 @@ __metadata:
   linkType: hard
 
 "@traqula/parser-sparql-1-1@npm:^1.2.1":
-  version: 1.6.0
-  resolution: "@traqula/parser-sparql-1-1@npm:1.6.0"
+  version: 1.7.0
+  resolution: "@traqula/parser-sparql-1-1@npm:1.7.0"
   dependencies:
     "@traqula/core": "npm:^1.6.0"
-    "@traqula/rules-sparql-1-1": "npm:^1.6.0"
-  checksum: 10c0/55bf33af4d75b3438f5dee4bbb43022384ce7b9bf0bc72faf024b44a5ceaf93bb8105026e3190c78c409fefe7eeee41d1ff05c52db6e13b06ab4a30883d8a2cf
+    "@traqula/rules-sparql-1-1": "npm:^1.7.0"
+  checksum: 10c0/86538d72c9d33e254043fe3b3f7a77d73f6941aaa822c8b7bc49e0f8cc5a950e1bd94ef4298c3bd388f180ebf4ebd094c17190b57fd7f58971673d248ef69a9e
   languageName: node
   linkType: hard
 
-"@traqula/rules-sparql-1-1@npm:^1.6.0":
-  version: 1.6.0
-  resolution: "@traqula/rules-sparql-1-1@npm:1.6.0"
+"@traqula/rules-sparql-1-1@npm:^1.7.0":
+  version: 1.7.0
+  resolution: "@traqula/rules-sparql-1-1@npm:1.7.0"
   dependencies:
     "@traqula/chevrotain": "npm:^1.1.0"
     "@traqula/core": "npm:^1.6.0"
-  checksum: 10c0/67eb583a72acbf1c23dac9d2bab011d04b012b50e0cfb77aa54bbb18eaf52c16df11c81adc9c9dc0d16f7dacde9bf77d5576b50692c393a41c6f564d82051478
+  checksum: 10c0/3f644aa0288de7d24101cf7f906286810ff441be8e97111e8253b87939a3d8c49fb663be03fbb34a086c9f2d3d420a1c37258b09510b73b74199b7b3b41eed9c
   languageName: node
   linkType: hard
 
